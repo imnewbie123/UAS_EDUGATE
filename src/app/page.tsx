@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { GraduationCap, Loader2 } from 'lucide-react';
-import Link from 'next/link';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useRouter } from 'next/navigation';
@@ -22,7 +21,7 @@ export default function LoginPage() {
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   // This useEffect handles redirection if the user is already logged in
-  // when they visit the page.
+  // when they visit the page. This prevents a logged-in user from seeing the login page.
   useEffect(() => {
     if (!isUserLoading && user) {
       router.push('/dashboard');
@@ -37,6 +36,7 @@ export default function LoginPage() {
       }
       const userCredential = await signInWithGoogle(auth);
       // If sign-in is successful and we get a user, redirect immediately.
+      // This is the primary redirect mechanism.
       if (userCredential.user) {
         router.push('/dashboard');
       } else {
@@ -53,15 +53,15 @@ export default function LoginPage() {
       console.error("Google Sign-In Error:", error);
       toast({
         variant: "destructive",
-        title: "Login Gagal",
-        description: error.message || "Gagal masuk dengan Google. Silakan coba lagi.",
+        title: "Login Failed",
+        description: error.message || "Could not sign in with Google. Please try again.",
       });
       setIsSigningIn(false);
     }
   };
 
-  // Show a loading spinner while checking auth state or if a user is found
-  // (which means a redirect is in progress).
+  // Show a loading spinner while checking auth state. This prevents a flicker
+  // of the login page for an already authenticated user.
   if (isUserLoading || user) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
