@@ -1,0 +1,251 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the EduGate system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "googleId": {
+          "type": "string",
+          "description": "The user's Google ID obtained from Google OAuth."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The user's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The user's last name."
+        },
+        "role": {
+          "type": "string",
+          "description": "The user's role within the system (e.g., student, faculty, admin)."
+        },
+        "profilePicture": {
+          "type": "string",
+          "description": "URL of the user's profile picture.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "googleId",
+        "email",
+        "firstName",
+        "lastName",
+        "role"
+      ]
+    },
+    "Course": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Course",
+      "type": "object",
+      "description": "Represents a course offered by the EduGate system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Course entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the course."
+        },
+        "description": {
+          "type": "string",
+          "description": "A description of the course."
+        },
+        "credits": {
+          "type": "number",
+          "description": "The number of credits the course is worth."
+        },
+        "instructorId": {
+          "type": "string",
+          "description": "Reference to User (Instructor). (Relationship: User 1:N Course, where User is an instructor)"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "credits",
+        "instructorId"
+      ]
+    },
+    "Enrollment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Enrollment",
+      "type": "object",
+      "description": "Represents a student's enrollment in a course.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Enrollment entity."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to User (Student). (Relationship: User 1:N Enrollment, where User is a student)"
+        },
+        "courseId": {
+          "type": "string",
+          "description": "Reference to Course. (Relationship: Course 1:N Enrollment)"
+        },
+        "enrollmentDate": {
+          "type": "string",
+          "description": "The date the student enrolled in the course.",
+          "format": "date-time"
+        },
+        "grade": {
+          "type": "string",
+          "description": "The student's grade in the course."
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "courseId",
+        "enrollmentDate"
+      ]
+    },
+    "Notification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Notification",
+      "type": "object",
+      "description": "Represents a notification for a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Notification entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Notification)"
+        },
+        "message": {
+          "type": "string",
+          "description": "The content of the notification."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time the notification was created.",
+          "format": "date-time"
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Indicates whether the notification has been read."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "message",
+        "timestamp",
+        "isRead"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles.  Owned by the user identified by {userId}.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/courses/{courseId}",
+        "definition": {
+          "entityName": "Course",
+          "schema": {
+            "$ref": "#/backend/entities/Course"
+          },
+          "description": "Stores course information. Instructors are linked via `instructorId`.",
+          "params": [
+            {
+              "name": "courseId",
+              "description": "The unique identifier of the course."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/enrollments/{enrollmentId}",
+        "definition": {
+          "entityName": "Enrollment",
+          "schema": {
+            "$ref": "#/backend/entities/Enrollment"
+          },
+          "description": "Stores enrollment records, linking students and courses.",
+          "params": [
+            {
+              "name": "enrollmentId",
+              "description": "The unique identifier of the enrollment record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/notifications/{notificationId}",
+        "definition": {
+          "entityName": "Notification",
+          "schema": {
+            "$ref": "#/backend/entities/Notification"
+          },
+          "description": "Stores notifications for each user. Owned by the user identified by {userId}.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "notificationId",
+              "description": "The unique identifier of the notification."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "role_admin",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Indicates admin privileges for a user, identified by {userId}.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user with admin privileges."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the EduGate application, focusing on secure access control and efficient data retrieval. It leverages path-based ownership for private user data and a membership map for collaborative data. Authorization Independence is achieved through denormalization, and QAPs are supported by segregating data with different access requirements into separate collections. The structure strictly enforces data clarity with explicit state modeling and semantic naming conventions.\n\n1.  **User Data:** User profiles are stored under `/users/{userId}` using path-based ownership to ensure that only the user can access their data. This simplifies security rules and ensures data privacy.\n2.  **Courses:** Courses are stored under the `/courses/{courseId}` collection. The `instructorId` field within each course document references the instructor. Security rules will ensure that only authenticated users (admin or the instructor referenced by `instructorId`) can modify courses.  Courses are public data, so no denormalization is required.\n3.  **Enrollments:** Enrollment data is stored under `/enrollments/{enrollmentId}`.  Each enrollment contains references to the `studentId` and `courseId`.  This structure facilitates queries to retrieve all enrollments for a given student or course. No denormalization is required, as enrollment data does not need additional access control beyond the student or instructor.\n4.  **Notifications:** Each user's notifications are stored under `/users/{userId}/notifications/{notificationId}` to provide path-based ownership, simplifying access control rules. \n5.  **Global Roles:** The admin role is implemented using the `/roles_admin/{userId}` collection. The existence of a document in this collection grants admin privileges, avoiding the need for custom claims and complex rules.\n\n**Authorization Independence:** The structure enforces authorization independence by avoiding `get()` calls in security rules. User-specific data is accessed via path-based ownership (`/users/{userId}`).  Collaborative access will be handled by explicit membership maps within collaborative documents (if any were described). This ensures that security rules can be evaluated without fetching additional documents, supporting atomic operations.\n\n**QAPs (Rules are not Filters):** This structure supports secure `list` operations by segregating data with different access requirements. User data under `/users/{userId}` can only be listed by the user. Listing of courses is open, but modification is restricted to admins and instructors. The admin role is checked by existence in `/roles_admin/{userId}`, enabling secure listing operations based on role membership."
+  }
+}

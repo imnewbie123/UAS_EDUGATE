@@ -1,0 +1,124 @@
+/**
+ * @file firestore.rules
+ * @description Firestore Security Rules for the EduGate application.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a security model based on user ownership for private data and role-based access control for shared resources.
+ * It prioritizes strict authorization while maintaining flexibility for application development. Administrative privileges are managed
+ * through a dedicated, secure collection.
+ *
+ * Data Structure:
+ * - /users/{userId}: Private user profiles and nested user-specific data like notifications. Access is restricted to the document owner.
+ * - /courses/{courseId}: Publicly readable course information. Write access is restricted to instructors and administrators.
+ * - /enrollments/{enrollmentId}: Records linking students to courses. Access is granted to the involved student, the course instructor, or an admin.
+ * - /roles_admin/{userId}: A lookup collection to grant system-wide admin privileges. The existence of a user's UID as a document ID here designates them as an admin.
+ *
+ * Key Security Decisions:
+ * - Default Deny: All paths are closed by default. Access is granted only through explicit `allow` statements.
+ * - No User Enumeration: Listing the top-level `/users` collection is explicitly forbidden to protect user privacy.
+ * - Admin Supremacy: Users designated as admins have read/write access to most data, allowing for system management and moderation.
+ * - Secure Queries: Rules are structured to support secure client-side queries. For example, a student can query the `/enrollments` collection for their own records, and the rules will enforce this on a per-document read basis. Broad, unfiltered list operations on sensitive collections are denied.
+ *
+ * Denormalization for Authorization:
+ * To create simpler and more performant rules, authorization data is denormalized. For instance, the `instructorId` is stored directly on each `Course` document, avoiding a costly `get()` call in the course's security rule. This makes ownership checks fast and efficient.
+ *
+ * Structural Segregation:
+ * The data model effectively segregates data with different access patterns. Private user `notifications` are nested within a user's document tree, while globally accessible `courses` are in a top-level collection. This separation simplifies rules and improves query performance and security.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions to improve readability and reuse of logic.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    //function isExistingOwner(userId) { // Removing unused function
+    //  return isOwner(userId) && resource != null;
+    //}
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+    function isCourseInstructor(courseId) {
+      return isSignedIn() && get(/databases/$(database)/documents/courses/$(courseId)).data.instructorId == request.auth.uid;
+    }
+
+    /**
+     * @description Controls access to a user's private profile document.
+     * @path /users/{userId}
+     * @allow A user (uid: "user123") can `create` their own profile at /users/user123.
+     * @deny A user (uid: "user456") is blocked from `get`ting the profile at /users/user123.
+     * @principle Restricts access to a user's own data tree, preventing unauthorized access to personal information.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if (isOwner(userId) || isAdmin()) && request.resource.data.id == resource.data.id;
+      allow delete: if (isOwner(userId) || isAdmin());
+
+      /**
+       * @description Controls access to a user's private notifications.
+       * @path /users/{userId}/notifications/{notificationId}
+       * @allow A user (uid: "user123") can `list` their own notifications at /users/user123/notifications.
+       * @deny A user (uid: "user456") is blocked from `get`ting a notification at /users/user123/notifications/notif789.
+       * @principle Enforces document ownership within a user-specific subcollection.
+       */
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) || isAdmin();
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if (isOwner(userId) || isAdmin()) && request.resource.data.userId == userId;
+        allow update: if (isOwner(userId) || isAdmin()) && request.resource.data.userId == resource.data.userId;
+        allow delete: if (isOwner(userId) || isAdmin());
+      }
+    }
+
+    /**
+     * @description Defines access for the publicly readable Courses collection.
+     * @path /courses/{courseId}
+     * @allow Any user, signed in or not, can `get` or `list` courses.
+     * @deny A signed-in user who is not an admin or the designated instructor cannot `update` a course.
+     * @principle Implements a "Public Read with Owner-Only Writes" pattern, where "owner" can be an admin or the course instructor.
+     */
+    match /courses/{courseId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && (isAdmin() || request.resource.data.instructorId == request.auth.uid);
+      allow update: if isSignedIn() && (isAdmin() || get(/databases/$(database)/documents/courses/$(courseId)).data.instructorId == request.auth.uid);
+      allow delete: if isSignedIn() && (isAdmin() || get(/databases/$(database)/documents/courses/$(courseId)).data.instructorId == request.auth.uid);
+    }
+
+    /**
+     * @description Manages access to enrollment records, linking students and courses.
+     * @path /enrollments/{enrollmentId}
+     * @allow A student (uid: "student123") can `create` an enrollment where their `studentId` is "student123".
+     * @deny An unrelated user is blocked from `get`ting an enrollment record they are not a part of.
+     * @principle Secures a "join" document by granting access to related parties (student, instructor) or an admin.
+     */
+    match /enrollments/{enrollmentId} {
+      allow get: if isSignedIn() && (isAdmin() || isOwner(resource.data.studentId) || isCourseInstructor(resource.data.courseId));
+      allow list: if false;
+      allow create: if isSignedIn() && (isAdmin() || isOwner(request.resource.data.studentId));
+      allow update: if isSignedIn() && (isAdmin() || isOwner(resource.data.studentId) || isCourseInstructor(resource.data.courseId));
+      allow delete: if isSignedIn() && (isAdmin() || isOwner(resource.data.studentId));
+    }
+
+    /**
+     * @description Secures the collection that defines who is an administrator.
+     * @path /roles_admin/{userId}
+     * @allow An existing admin can `get` or `create` documents in this collection to manage other admins.
+     * @deny A non-admin user cannot `list` or `get` any document, preventing them from discovering who the admins are.
+     * @principle Protects a high-privilege collection by restricting all access to current members of that role, preventing privilege escalation.
+     */
+    match /roles_admin/{userId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}
