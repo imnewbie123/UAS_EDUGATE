@@ -21,20 +21,27 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
+  // This useEffect handles redirection if the user is already logged in
+  // when they visit the page.
   useEffect(() => {
-    if (user) {
+    if (!isUserLoading && user) {
       router.push('/dashboard');
     }
-  }, [user, router]);
+  }, [user, isUserLoading, router]);
 
   const handleSignIn = async () => {
     setIsSigningIn(true);
     try {
-      if (auth) {
-        await signInWithGoogle(auth);
-        // The useEffect will handle the redirect
-      } else {
+      if (!auth) {
         throw new Error("Firebase Auth is not initialized.");
+      }
+      const userCredential = await signInWithGoogle(auth);
+      // If sign-in is successful and we get a user, redirect immediately.
+      if (userCredential.user) {
+        router.push('/dashboard');
+      } else {
+        // This case is unlikely but handled for safety.
+        setIsSigningIn(false);
       }
     } catch (error: any) {
       // Don't show an error toast if the user simply cancelled the sign-in popup.
@@ -42,6 +49,7 @@ export default function LoginPage() {
         setIsSigningIn(false);
         return;
       }
+      // For any other error, show a toast.
       console.error("Google Sign-In Error:", error);
       toast({
         variant: "destructive",
@@ -52,6 +60,8 @@ export default function LoginPage() {
     }
   };
 
+  // Show a loading spinner while checking auth state or if a user is found
+  // (which means a redirect is in progress).
   if (isUserLoading || user) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
