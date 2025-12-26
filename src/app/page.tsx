@@ -11,7 +11,6 @@ import { useUser, useAuth } from '@/firebase';
 import { signInWithGoogle } from '@/firebase/auth/service';
 import { useToast } from "@/hooks/use-toast";
 
-
 export default function LoginPage() {
   const loginImage = PlaceHolderImages.find(p => p.id === "login-hero");
   const { user, isUserLoading } = useUser();
@@ -20,8 +19,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
-  // This useEffect handles redirection if the user is already logged in
-  // when they visit the page. This prevents a logged-in user from seeing the login page.
+  // Redirect if user is already logged in
   useEffect(() => {
     if (!isUserLoading && user) {
       router.push('/dashboard');
@@ -40,39 +38,29 @@ export default function LoginPage() {
       return;
     }
     try {
-      const userCredential = await signInWithGoogle(auth);
-      // If sign-in is successful and we get a user, redirect immediately.
-      // This is the primary redirect mechanism.
-      if (userCredential && userCredential.user) {
-        router.push('/dashboard');
-      } else {
-        // This case is unlikely but handled for safety.
-        setIsSigningIn(false);
-        toast({
-          variant: "destructive",
-          title: "Login Failed",
-          description: "Could not get user credentials after sign-in. Please try again.",
-        });
-      }
+      // Just sign in. The auth state change will be picked up by the layout/callback.
+      await signInWithGoogle(auth);
+      // After popup closes, onAuthStateChanged will fire, and the layout will redirect.
+      // Or if we need a callback page pattern:
+      router.push('/auth/callback');
+
     } catch (error: any) {
       // Don't show an error toast if the user simply cancelled the sign-in popup.
       if (error.code === 'auth/user-cancelled' || error.code === 'auth/popup-closed-by-user') {
         // User cancelled the process, do nothing and reset the button.
-        setIsSigningIn(false);
-        return;
+      } else {
+        console.error("Google Sign-In Error:", error);
+        toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: error.message || "Could not sign in with Google. Please try again.",
+        });
       }
-      // For any other error, show a toast.
-      console.error("Google Sign-In Error:", error);
-      toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description: error.message || "Could not sign in with Google. Please try again.",
-      });
       setIsSigningIn(false);
     }
   };
 
-  // Show a loading spinner while checking auth state or if the user exists (and is being redirected).
+  // Show a loading spinner while checking auth state or if redirecting
   if (isUserLoading || user) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
@@ -81,7 +69,7 @@ export default function LoginPage() {
     );
   }
 
-  // Only render the login page if not loading and no user is found.
+  // Render the login page only when not loading and no user is found.
   return (
     <div className="relative min-h-screen w-full">
       {loginImage && <Image

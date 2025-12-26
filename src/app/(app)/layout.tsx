@@ -16,23 +16,23 @@ export default function AppLayout({
   const router = useRouter();
 
   useEffect(() => {
-    // If auth state is not loading and there's no user, redirect to login page.
+    // If auth state is done loading and there's still no user, redirect to login page.
     if (!isUserLoading && !user) {
       router.push('/');
     }
   }, [user, isUserLoading, router]);
 
-  // While checking for user auth state, show a loading screen.
-  // This prevents a flash of the app content before the redirect can happen.
+  // While checking auth state, show a full-screen loader.
+  // This prevents content flashes and ensures user state is resolved.
   if (isUserLoading) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-muted/40">
+      <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
       </div>
     );
   }
 
-  // If there is a user, render the app layout.
+  // If a user exists, render the main app layout.
   if (user) {
     return (
       <div className="flex min-h-screen w-full flex-col bg-muted/40">
@@ -47,6 +47,6 @@ export default function AppLayout({
     );
   }
 
-  // Return null or a loader while redirecting to avoid rendering children prematurely.
+  // If no user and not loading (i.e., during the redirect), return null.
   return null;
 }
