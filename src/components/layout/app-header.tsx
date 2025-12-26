@@ -48,7 +48,7 @@ export default function AppHeader() {
   const handleLogout = async () => {
     if (auth) {
       await auth.signOut();
-      router.push('/');
+      // The AuthWrapper will handle the redirect to /login
     }
   };
 
