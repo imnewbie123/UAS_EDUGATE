@@ -8,6 +8,7 @@ import {
   Calendar,
   GraduationCap,
   LayoutDashboard,
+  LogOut,
   Menu,
   School,
   Sparkles,
@@ -25,6 +26,8 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { useAuth, useUser } from '@/firebase';
+import { useRouter } from 'next/navigation';
 
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
@@ -36,8 +39,18 @@ const navItems = [
 ];
 
 export default function AppHeader() {
+  const { user } = useUser();
+  const auth = useAuth();
+  const router = useRouter();
   const userAvatar = PlaceHolderImages.find(p => p.id === "user-avatar");
   const pathname = usePathname();
+
+  const handleLogout = async () => {
+    if (auth) {
+      await auth.signOut();
+      router.push('/');
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
@@ -76,21 +89,31 @@ export default function AppHeader() {
       
       <div className="relative ml-auto flex-1 md:grow-0">
         <h1 className="font-headline text-xl font-semibold hidden sm:block">
-          Welcome, Alex
+          {user ? `Welcome, ${user.displayName?.split(' ')[0] || 'Student'}`: 'Welcome'}
         </h1>
       </div>
       
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon" className="overflow-hidden rounded-full">
-            {userAvatar && <Image
-              src={userAvatar.imageUrl}
-              width={36}
-              height={36}
-              alt={userAvatar.description}
-              className="overflow-hidden rounded-full"
-              data-ai-hint={userAvatar.imageHint}
-            />}
+            {user?.photoURL ? (
+               <Image
+                src={user.photoURL}
+                width={36}
+                height={36}
+                alt="User Avatar"
+                className="overflow-hidden rounded-full"
+              />
+            ) : userAvatar && (
+              <Image
+                src={userAvatar.imageUrl}
+                width={36}
+                height={36}
+                alt={userAvatar.description}
+                className="overflow-hidden rounded-full"
+                data-ai-hint={userAvatar.imageHint}
+              />
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
@@ -99,8 +122,9 @@ export default function AppHeader() {
           <DropdownMenuItem>Settings</DropdownMenuItem>
           <DropdownMenuItem>Support</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/">Logout</Link>
+          <DropdownMenuItem onClick={handleLogout}>
+            <LogOut className="mr-2 h-4 w-4" />
+            Logout
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

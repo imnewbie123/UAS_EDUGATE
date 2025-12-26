@@ -1,3 +1,4 @@
+'use client';
 import {
   Card,
   CardContent,
@@ -9,17 +10,21 @@ import { grades, notifications, schedule } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
 import { Bell, Calendar, GraduationCap } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useUser } from "@/firebase";
 
 export default function DashboardPage() {
+  const { user } = useUser();
   const upcomingClasses = schedule.slice(0, 3);
   const recentGrades = grades.filter(g => g.grade !== 'In Progress').slice(0, 3);
   const recentNotifications = notifications.slice(0, 4);
+
+  const userName = user?.displayName?.split(' ')[0] || 'Alex';
 
   return (
     <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
       <Card className="col-span-full">
         <CardHeader>
-          <CardTitle className="font-headline">Welcome back, Alex!</CardTitle>
+          <CardTitle className="font-headline">Welcome back, {userName}!</CardTitle>
           <CardDescription>Here's a quick overview of your academic life.</CardDescription>
         </CardHeader>
       </Card>
