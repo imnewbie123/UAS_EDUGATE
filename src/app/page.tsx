@@ -19,8 +19,10 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
-  // Redirect if user is already logged in from a previous session
+  // This effect is the single source of truth for redirection.
+  // It will run whenever the authentication state changes.
   useEffect(() => {
+    // If the initial auth check is done and a user object exists, redirect to the dashboard.
     if (!isUserLoading && user) {
       router.push('/dashboard');
     }
@@ -38,17 +40,12 @@ export default function LoginPage() {
       return;
     }
     try {
-      // Step 1: Just sign in. The auth state change will be picked up by the callback page.
+      // Just initiate the sign-in. The `useEffect` above will handle the redirect
+      // when the `user` state is updated by the onAuthStateChanged listener.
       await signInWithGoogle(auth);
-      // Step 2: After popup closes, redirect to a dedicated callback page.
-      router.push('/auth/callback');
-
     } catch (error: any) {
-      // This catch block will now primarily handle user cancellations.
-      if (error.code === 'auth/user-cancelled' || error.code === 'auth/popup-closed-by-user') {
-        // User cancelled the process, do nothing and reset the button.
-      } else {
-        // Handle other, unexpected errors.
+      // This will mostly catch user cancellations, which we can safely ignore.
+      if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/user-cancelled') {
         console.error("Google Sign-In Error:", error);
         toast({
           variant: "destructive",
@@ -56,12 +53,18 @@ export default function LoginPage() {
           description: error.message || "Could not sign in with Google. Please try again.",
         });
       }
+    } finally {
+      // We set signing in to false, but the loader below will continue
+      // to show based on `isUserLoading` which is more accurate.
       setIsSigningIn(false);
     }
   };
 
-  // Show a loading spinner while checking for a pre-existing session
-  if (isUserLoading || user) {
+  // Show a full-screen loader if:
+  // 1. We are initially checking for a user (`isUserLoading`).
+  // 2. The user has initiated a sign-in (`isSigningIn`).
+  // 3. A user object exists and we are waiting for the redirect effect to run.
+  if (isUserLoading || isSigningIn || user) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
         <Loader2 className="h-16 w-16 animate-spin text-primary" />
@@ -69,7 +72,7 @@ export default function LoginPage() {
     );
   }
 
-  // Render the login page only when not loading and no user is found.
+  // Render the login page only when we are sure there is no user.
   return (
     <div className="relative min-h-screen w-full">
       {loginImage && <Image
