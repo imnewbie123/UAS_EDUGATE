@@ -10,19 +10,25 @@ export default function AuthCallbackPage() {
   const router = useRouter();
 
   useEffect(() => {
-    // If the user object is available (login successful), redirect to dashboard.
-    if (!isUserLoading && user) {
-      router.push('/dashboard');
-    }
+    // This effect runs whenever the auth state changes.
     
-    // If auth state loading is finished and there's still no user, something went wrong.
-    // Redirect back to the login page.
-    if (!isUserLoading && !user) {
+    // If auth is still loading, we wait.
+    if (isUserLoading) {
+      return;
+    }
+
+    // Once loading is complete, check the user status.
+    if (user) {
+      // If a user object exists, login was successful. Redirect to the dashboard.
+      router.push('/dashboard');
+    } else {
+      // If there's no user, the login failed or was cancelled. Redirect back to the login page.
       router.push('/');
     }
   }, [user, isUserLoading, router]);
 
-  // Display a loader while we wait for the auth state to resolve.
+  // Display a loader on this page. The user will only see this for a brief moment
+  // while the auth state is being confirmed.
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-background">
       <Loader2 className="h-16 w-16 animate-spin text-primary" />

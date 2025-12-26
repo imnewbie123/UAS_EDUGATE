@@ -19,7 +19,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
-  // Redirect if user is already logged in
+  // Redirect if user is already logged in from a previous session
   useEffect(() => {
     if (!isUserLoading && user) {
       router.push('/dashboard');
@@ -38,17 +38,17 @@ export default function LoginPage() {
       return;
     }
     try {
-      // Just sign in. The auth state change will be picked up by the layout/callback.
+      // Step 1: Just sign in. The auth state change will be picked up by the callback page.
       await signInWithGoogle(auth);
-      // After popup closes, onAuthStateChanged will fire, and the layout will redirect.
-      // Or if we need a callback page pattern:
+      // Step 2: After popup closes, redirect to a dedicated callback page.
       router.push('/auth/callback');
 
     } catch (error: any) {
-      // Don't show an error toast if the user simply cancelled the sign-in popup.
+      // This catch block will now primarily handle user cancellations.
       if (error.code === 'auth/user-cancelled' || error.code === 'auth/popup-closed-by-user') {
         // User cancelled the process, do nothing and reset the button.
       } else {
+        // Handle other, unexpected errors.
         console.error("Google Sign-In Error:", error);
         toast({
           variant: "destructive",
@@ -60,7 +60,7 @@ export default function LoginPage() {
     }
   };
 
-  // Show a loading spinner while checking auth state or if redirecting
+  // Show a loading spinner while checking for a pre-existing session
   if (isUserLoading || user) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
