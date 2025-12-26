@@ -1,3 +1,4 @@
+
 'use client';
 
 import AppSidebar from "@/components/layout/app-sidebar";
@@ -8,8 +9,8 @@ export default function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // The authentication check is now handled by the AuthWrapper in the root layout.
-  // This layout's only job is to render the app's shell (sidebar, header, etc.).
+  // Logika autentikasi sekarang ditangani sepenuhnya oleh AuthGuard di RootLayout.
+  // Layout ini hanya fokus untuk merender shell aplikasi (sidebar, header, dll.).
   return (
     <div className="flex min-h-screen w-full flex-col bg-muted/40">
       <AppSidebar />

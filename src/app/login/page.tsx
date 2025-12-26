@@ -1,30 +1,21 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { GraduationCap, Loader2 } from 'lucide-react';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useRouter } from 'next/navigation';
-import { useUser, useAuth } from '@/firebase';
+import { useAuth } from '@/firebase';
 import { signInWithGoogle } from '@/firebase/auth/service';
 import { useToast } from "@/hooks/use-toast";
 
 export default function LoginPage() {
   const loginImage = PlaceHolderImages.find(p => p.id === "login-hero");
-  const { user, isUserLoading } = useUser();
   const auth = useAuth();
-  const router = useRouter();
   const { toast } = useToast();
   const [isSigningIn, setIsSigningIn] = useState(false);
-
-  // If a user is already logged in, redirect them away from the login page.
-  useEffect(() => {
-    if (!isUserLoading && user) {
-      router.push('/');
-    }
-  }, [user, isUserLoading, router]);
 
   const handleSignIn = async () => {
     setIsSigningIn(true);
@@ -38,8 +29,7 @@ export default function LoginPage() {
       return;
     }
     try {
-      // The onAuthStateChanged listener in the provider will detect the change,
-      // and the AuthWrapper will handle the redirect.
+      // Panggil fungsi sign-in. AuthGuard di RootLayout akan menangani pengalihan.
       await signInWithGoogle(auth);
     } catch (error: any) {
       if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/user-cancelled') {
@@ -51,21 +41,10 @@ export default function LoginPage() {
         });
       }
     } finally {
-      setIsSigningIn(false);
+      // Jangan set isSigningIn ke false di sini, biarkan AuthGuard menangani UI
     }
   };
   
-  // Show a loader while the initial user check is happening or if a sign-in is in progress.
-  // Or if the user exists and we are waiting for the redirect.
-  if (isUserLoading || isSigningIn || user) {
-    return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-background">
-        <Loader2 className="h-16 w-16 animate-spin text-primary" />
-      </div>
-    );
-  }
-
-  // Render login page only when we're sure there is no user.
   return (
     <div className="relative min-h-screen w-full">
       {loginImage && <Image
