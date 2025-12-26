@@ -30,22 +30,34 @@ export default function LoginPage() {
 
   const handleSignIn = async () => {
     setIsSigningIn(true);
+    if (!auth) {
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Firebase Authentication service is not available.",
+      });
+      setIsSigningIn(false);
+      return;
+    }
     try {
-      if (!auth) {
-        throw new Error("Firebase Auth is not initialized.");
-      }
       const userCredential = await signInWithGoogle(auth);
       // If sign-in is successful and we get a user, redirect immediately.
       // This is the primary redirect mechanism.
-      if (userCredential.user) {
+      if (userCredential && userCredential.user) {
         router.push('/dashboard');
       } else {
         // This case is unlikely but handled for safety.
         setIsSigningIn(false);
+        toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: "Could not get user credentials after sign-in. Please try again.",
+        });
       }
     } catch (error: any) {
       // Don't show an error toast if the user simply cancelled the sign-in popup.
       if (error.code === 'auth/user-cancelled' || error.code === 'auth/popup-closed-by-user') {
+        // User cancelled the process, do nothing and reset the button.
         setIsSigningIn(false);
         return;
       }
@@ -60,8 +72,7 @@ export default function LoginPage() {
     }
   };
 
-  // Show a loading spinner while checking auth state. This prevents a flicker
-  // of the login page for an already authenticated user.
+  // Show a loading spinner while checking auth state or if the user exists (and is being redirected).
   if (isUserLoading || user) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-background">
@@ -70,6 +81,7 @@ export default function LoginPage() {
     );
   }
 
+  // Only render the login page if not loading and no user is found.
   return (
     <div className="relative min-h-screen w-full">
       {loginImage && <Image
