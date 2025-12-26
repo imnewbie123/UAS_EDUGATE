@@ -37,6 +37,11 @@ export default function LoginPage() {
         throw new Error("Firebase Auth is not initialized.");
       }
     } catch (error: any) {
+      // Don't show an error toast if the user simply cancelled the sign-in popup.
+      if (error.code === 'auth/user-cancelled' || error.code === 'auth/popup-closed-by-user') {
+        setIsSigningIn(false);
+        return;
+      }
       console.error("Google Sign-In Error:", error);
       toast({
         variant: "destructive",
