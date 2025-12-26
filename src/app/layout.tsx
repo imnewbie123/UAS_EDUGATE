@@ -4,7 +4,8 @@
 import type { ReactNode } from 'react';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
-import { FirebaseClientProvider, useUser } from '@/firebase/client-provider';
+import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { useUser } from '@/firebase/provider';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
